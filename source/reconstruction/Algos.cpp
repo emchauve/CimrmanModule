@@ -7,10 +7,6 @@
 #include "datamodel/Track.h"
 #include "datamodel/Point.h"
 
-// XXX Temporary root headers
-#include <TCanvas.h>
-#include <TH1F.h>
-
 // Standard headers
 #include <algorithm>
 #include <stack>
@@ -52,21 +48,33 @@ namespace cimrman {
       this->use_provided_preclustering = true;
       DT_LOG_DEBUG(this->verbosity, "Using provided TCD bank");
     }
-    
+    else{
+      this->use_provided_preclustering = false;
+    }
+
     if (config_.has_flag("reconstruct_alphas")) {
       this->reconstruct_alphas = true;
       DT_LOG_DEBUG(this->verbosity, "Alpha tracking enabled");
+    }
+    else{
+      this->reconstruct_alphas = false;
     }
     
     if (config_.has_flag("reconstruct_electrons")) {
       this->reconstruct_electrons = true;
       DT_LOG_DEBUG(this->verbosity, "Electron tracking enabled");
     }
+    else{
+      this->reconstruct_electrons = false;
+    }
     
     
     if (config_.has_flag("keep_only_best_solutions")) {
       this->keep_only_best_solutions = true;
       DT_LOG_DEBUG(this->verbosity, "Keeping only best solutions");
+    }
+    else{
+      this->keep_only_best_solutions = false;
     }
   
     if (config_.has_flag("force_default_sigma_r")) {
@@ -87,17 +95,25 @@ namespace cimrman {
       this->try_vertical_alignment = true;
       DT_LOG_DEBUG(this->verbosity, "Vertical alignment trajectory connection strategy enabled");
     }
+    else{
+      this->try_vertical_alignment = false;
+    }
     
     if (config_.has_flag("try_endpoints_middle")) {
       this->try_endpoints_middle = true;
       DT_LOG_DEBUG(this->verbosity, "Endpoints middle trajectory connection strategy enabled");
+    }
+    else{
+      this->try_endpoints_middle = false;
     }
     
     if (config_.has_flag("allow_trajectory_refinement")) {
       this->allow_trajectory_refinement = true;
       DT_LOG_DEBUG(this->verbosity, "Trajectory refinement enabled");
     }
-    
+    else{
+      this->allow_trajectory_refinement = false;
+    }
     
     //=======================================================
     //############# Electron clustering config ##############

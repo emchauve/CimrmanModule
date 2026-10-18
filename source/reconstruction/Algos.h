@@ -101,10 +101,10 @@ namespace cimrman {
     bool visualization_3D = false;
     
     //ElectronRecMode electron_mode = ElectronRecMode::undefined;
-    bool reconstruct_alphas = false;
+    bool reconstruct_alphas = true;
     bool reconstruct_electrons = true;
     bool use_provided_preclustering = true;
-    bool keep_only_best_solutions = false;
+    bool keep_only_best_solutions = true;
     
     bool try_vertical_alignment = true;
     bool try_endpoints_middle = true;
