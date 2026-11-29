@@ -650,32 +650,116 @@ namespace cimrman {
     };
     
     // detecting duplicates and linking trajectory solutions to unique clustering solutions
-    std::vector<bool> duplicate_solutions(cluster_solutions.size(), false);
+    std::vector<bool> duplicate_cluster_solutions(cluster_solutions.size(), false);
+    std::vector<bool> duplicate_trajectory_solutions(trajectory_solutions.size(), false);
+
     for(unsigned int i = 0; i < cluster_solutions.size(); ++i)
     {
       for(unsigned int j = i + 1; j < cluster_solutions.size(); ++j)
       {
         if( same_solutions(cluster_solutions[i], cluster_solutions[j]) )
         {
-          duplicate_solutions[j] = true;
+	  duplicate_cluster_solutions[j] = true;
+	  duplicate_trajectory_solutions[j] = true;
+
+	  // if the solution i is already tagged as duplicated, it means that
+	  // this solution j has already been iterated and checked (and its
+	  // trajectories have eventually already been appended if needed)
+
+	  if (duplicate_trajectory_solutions[i])
+	    continue;
+
           trajectory_solutions[j]->set_clustering_solution( cluster_solutions[i] );
-        }
+
+	  // we will append trajectories of solution j into the solution i,
+	  // making sure that each trajectory_j (line or polyline) does NOT
+	  // match one trajectory already present within trajectories_i
+
+	  auto & trajectories_i = trajectory_solutions[i]->grab_trajectories();
+
+          for (const auto & trajectory_j : trajectory_solutions[j]->get_trajectories()) {
+
+	    bool trajectory_i_and_j_are_same = false;
+
+	    for (const auto & trajectory_i : trajectories_i) {
+
+	      // i and j are different if pattern is different
+	      if (trajectory_i->get_pattern().get_pattern_id() != trajectory_j->get_pattern().get_pattern_id())
+		continue;
+
+	      // handle line pattern case
+	      if (trajectory_i->get_pattern().get_pattern_id() == snemo::datamodel::line_trajectory_pattern::pattern_id()) {
+		const auto & line_i = dynamic_cast<const snemo::datamodel::line_trajectory_pattern &> (trajectory_i->get_pattern());
+		const auto & line_j = dynamic_cast<const snemo::datamodel::line_trajectory_pattern &> (trajectory_j->get_pattern());
+		if ((line_i.get_first() == line_j.get_first()) && (line_j.get_last() == line_j.get_last()))
+		  trajectory_i_and_j_are_same = true;
+	      }
+
+	      // handle polyline pattern case
+	      else if (trajectory_i->get_pattern().get_pattern_id() == snemo::datamodel::polyline_trajectory_pattern::pattern_id()) {
+		const auto & polyline_i = dynamic_cast<const snemo::datamodel::polyline_trajectory_pattern &> (trajectory_i->get_pattern());
+		const auto & polyline_j = dynamic_cast<const snemo::datamodel::polyline_trajectory_pattern &> (trajectory_j->get_pattern());
+		const geomtools::polyline_3d & path_i = polyline_i.get_path();
+		const geomtools::polyline_3d & path_j = polyline_j.get_path();
+
+		if (path_i.get_number_of_points() != path_i.get_number_of_points())
+		  continue;
+
+		trajectory_i_and_j_are_same = true;
+
+		for (int point=0; point<path_i.get_number_of_points(); point++) {
+		  if (path_i.get_point(point) != path_j.get_point(point)) {
+		    trajectory_i_and_j_are_same = false;
+		    break;
+		  }
+		} // for (point)
+	      }
+
+	      // stopping iterating if matching trajectory was found
+	      if (trajectory_i_and_j_are_same)
+		break;
+
+	    } // for (trajectory_i)
+
+	    if (trajectory_i_and_j_are_same)
+	      continue;
+
+	    trajectories_i.push_back(trajectory_j);
+	    trajectories_i.back()->set_cluster_handle(cluster_solutions[i]->get_clusters()[trajectory_j->get_cluster().get_cluster_id()]);
+	    trajectories_i.back()->set_id(trajectories_i.size()-1);
+
+          } // for (trajectory_j)
+        } // if (same_solution)
       }
     }
     
     // deleting duplicate clustering solutions
-    size_t index = 0; 
-    auto new_end = std::remove_if(cluster_solutions.begin(), cluster_solutions.end(), 
-                      [&duplicate_solutions, &index](const auto & cl_sol){ return duplicate_solutions[index++]; });
-    cluster_solutions.erase(new_end, cluster_solutions.end());
+    size_t cluster_index = 0;
+    auto cluster_new_end = std::remove_if(cluster_solutions.begin(), cluster_solutions.end(),
+                      [&duplicate_cluster_solutions, &cluster_index](const auto & cl_sol){ return duplicate_cluster_solutions[cluster_index++]; });
+    cluster_solutions.erase(cluster_new_end, cluster_solutions.end());
+
+    // deleting duplicate trajectory solutions
+    size_t trajectory_index = 0;
+    auto trajectory_new_end = std::remove_if(trajectory_solutions.begin(), trajectory_solutions.end(),
+                      [&duplicate_trajectory_solutions, &trajectory_index](const auto & tr_sol){ return duplicate_trajectory_solutions[trajectory_index++]; });
+    trajectory_solutions.erase(trajectory_new_end, trajectory_solutions.end());
     
     // redoing IDs of clustering solutions
     for(unsigned int i = 0; i < cluster_solutions.size(); ++i)
     {
       cluster_solutions[i]->set_solution_id(i);
     }
+
+    // redoing IDs of trajectorying solutions
+    for(unsigned int i = 0; i < trajectory_solutions.size(); ++i)
+    {
+      trajectory_solutions[i]->set_solution_id(i);
+    }
     
+    DT_LOG_DEBUG(_config_.verbosity, "TTD solutions after: " << trajectory_solutions.size());
     DT_LOG_DEBUG(_config_.verbosity, "TCD solutions after: " << cluster_solutions.size() << "\n");
+
   }
 
 } //  end of namespace cimrman
