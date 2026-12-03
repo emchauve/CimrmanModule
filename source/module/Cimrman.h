@@ -91,6 +91,8 @@ namespace cimrman {
     void _remove_duplicate_clustering_solutions_(snemo::datamodel::tracker_clustering_data & the_tracker_clustering_data,
                                                  snemo::datamodel::tracker_trajectory_data & the_tracker_trajectory_data) const;
 
+    void _tag_best_trajectories_(snemo::datamodel::tracker_trajectory_data & the_tracker_trajectory_data) const;
+
     /// Set/initialize default internal resources for the reconstruction module
     void _set_defaults_();
 

@@ -17,6 +17,9 @@
 #include "falaise/snemo/datamodels/line_trajectory_pattern.h"
 #include "falaise/snemo/datamodels/polyline_trajectory_pattern.h"
 
+// ROOT headers
+#include "TMath.h"
+
 using namespace cimrman::datamodel;
 
 namespace cimrman {
@@ -189,6 +192,9 @@ namespace cimrman {
 
     // removing duplicate clustering solutions and fixing their connections to trajectory solutions
     _remove_duplicate_clustering_solutions_(the_tracker_clustering_data, the_tracker_trajectory_data);
+
+    // tag best trajectory within for each solution
+    _tag_best_trajectories_(the_tracker_trajectory_data);
 
     return falaise::processing::status::PROCESS_OK;
   }
@@ -543,12 +549,11 @@ namespace cimrman {
           fit_infos.set_chi2( trajectory->get_chi_squared() );
           int ndof = 1 + 3 * trajectory->get_segments().size();
           fit_infos.set_ndof( ndof ); 
+
+          fit_infos.set_pvalue(TMath::Prob(trajectory->get_chi_squared(), ndof));
                    
           //TODO there is no polyline option
           fit_infos.set_algo(snedm::track_fit_algo_type::TRACK_FIT_ALGO_LINE); 
-          
-          // making trajectories of the first solution as best to make them visible in Flvisualize
-          if(i == 0) fit_infos.set_best(true); 
 
           // creating and setting tracker_pattern as a line or polyline
           snedm::TrajectoryPatternHdl h_pattern;
@@ -744,22 +749,82 @@ namespace cimrman {
     auto trajectory_new_end = std::remove_if(trajectory_solutions.begin(), trajectory_solutions.end(),
                       [&duplicate_trajectory_solutions, &trajectory_index](const auto & tr_sol){ return duplicate_trajectory_solutions[trajectory_index++]; });
     trajectory_solutions.erase(trajectory_new_end, trajectory_solutions.end());
-    
-    // redoing IDs of clustering solutions
+
+    // for each solution of trajectories, sort each trajectory by 1) cluster ID and 2) p-value
+    for (auto & trajectory_solution : the_tracker_trajectory_data.get_solutions()) {
+      auto & trajectories = trajectory_solution->grab_trajectories();
+      std::sort(trajectories.begin(), trajectories.end(),
+		[](const auto & trajectory1, const auto & trajectory2)
+		{
+		  if (trajectory1->get_cluster().get_cluster_id() == trajectory2->get_cluster().get_cluster_id())
+		    return trajectory1->get_fit_infos().get_pvalue() >= trajectory2->get_fit_infos().get_pvalue();
+		  else
+		    return trajectory1->get_cluster().get_cluster_id() < trajectory2->get_cluster().get_cluster_id();
+		});
+    }
+
+    // redoing IDs of clustering solutions and clusters
     for(unsigned int i = 0; i < cluster_solutions.size(); ++i)
     {
       cluster_solutions[i]->set_solution_id(i);
     }
 
-    // redoing IDs of trajectorying solutions
+    // redoing IDs of trajectory solutions and trajectories
     for(unsigned int i = 0; i < trajectory_solutions.size(); ++i)
     {
       trajectory_solutions[i]->set_solution_id(i);
+
+      auto & trajectories = trajectory_solutions[i]->grab_trajectories();
+
+      for(unsigned int j = 0; j < trajectories.size(); ++j)
+	{
+	  trajectories[j]->set_id(j);
+	}
     }
     
     DT_LOG_DEBUG(_config_.verbosity, "TTD solutions after: " << trajectory_solutions.size());
     DT_LOG_DEBUG(_config_.verbosity, "TCD solutions after: " << cluster_solutions.size() << "\n");
 
+  }
+
+  void Cimrman::_tag_best_trajectories_(snemo::datamodel::tracker_trajectory_data & the_tracker_trajectory_data) const
+  {
+    DT_LOG_DEBUG(_config_.verbosity, "Entering ...\n");
+
+    for (auto & trajectory_solution : the_tracker_trajectory_data.get_solutions()) {
+
+      auto & trajectories = trajectory_solution->grab_trajectories();
+      std::vector<double> best_pvalue_per_cluster (1024, 0);
+
+      for (const auto & trajectory : trajectories) {
+
+	const snemo::datamodel::track_fit_infos & fit_infos = trajectory->get_fit_infos();
+	const int cluster_id = trajectory->get_cluster().get_cluster_id();
+	const double fit_pvalue = fit_infos.get_pvalue();
+
+	if (fit_pvalue > best_pvalue_per_cluster[cluster_id])
+	  best_pvalue_per_cluster[cluster_id] = fit_pvalue;
+
+      } // for (trajectory)
+
+      for (auto & trajectory : trajectories) {
+
+	snemo::datamodel::track_fit_infos & fit_infos = trajectory->get_fit_infos();
+	const int cluster_id = trajectory->get_cluster().get_cluster_id();
+	const double fit_pvalue = fit_infos.get_pvalue();
+
+	if (fit_pvalue == 0) continue;
+
+        const double fit_pvalue_ration = fit_pvalue/best_pvalue_per_cluster[cluster_id];
+
+	if (fit_pvalue_ration > 0.995)
+	  fit_infos.set_best(true);
+
+      } // for (trajectory)
+
+    } // for (trajectory_solution)
+
+    DT_LOG_DEBUG(_config_.verbosity, "Ending ...\n");
   }
 
 } //  end of namespace cimrman
