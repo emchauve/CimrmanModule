@@ -180,7 +180,8 @@ namespace cimrman {
 
     // Skip event if large number of solution is reached
     if (_work_->event.get_solutions().size() > 100) {
-      DT_LOG_WARNING(_config_.verbosity, "skipping event " << _work_->event_->get_event_number() << " with " << _work_->event.get_solutions().size() << " solutions");
+      DT_LOG_WARNING(_config_.verbosity, "skipping event " << _work_->event.get_event_number()
+		     << " with " << _work_->event.get_solutions().size() << " solutions");
       return falaise::processing::status::PROCESS_OK;
     }
 
