@@ -172,11 +172,17 @@ namespace cimrman {
     DT_LOG_DEBUG(_config_.verbosity, "Reconstruction starting");
     _work_->palgo->process(_work_->event);	
 	  DT_LOG_DEBUG(_config_.verbosity, "Reconstruction finished \n");
-	
+
     // Create or reset TCD bank
     auto & the_tracker_clustering_data
       = ::snedm::getOrAddToEvent<snedm::tracker_clustering_data>(_config_.TCD_label, workItem);
     the_tracker_clustering_data.clear();
+
+    // Skip event if large number of solution is reached
+    if (_work_->event.get_solutions().size() > 100) {
+      DT_LOG_WARNING(_config_.verbosity, "skipping event " << _work_->event_->get_event_number() << " with " << _work_->event.get_solutions().size() << " solutions");
+      return falaise::processing::status::PROCESS_OK;
+    }
 
     // Fill Cimrman clustering data into TCD bank:
     const auto & falaiseCDbank = workItem.get<snedm::calibrated_data>(_config_.CD_label);
@@ -802,6 +808,12 @@ namespace cimrman {
 	const int cluster_id = trajectory->get_cluster().get_cluster_id();
 	const double fit_pvalue = fit_infos.get_pvalue();
 
+	DT_LOG_DEBUG(_config_.verbosity, "[" << _work_->eventCounter-1 << "]"
+		     << "SOLUTION #" << trajectory_solution->get_solution_id()
+		     << " TRAJECTORY #" << trajectory->get_id()
+		     << " CLUSTER #" << trajectory->get_cluster().get_cluster_id()
+		     << " P-VALUE = " << fit_infos.get_pvalue());
+
 	if (fit_pvalue > best_pvalue_per_cluster[cluster_id])
 	  best_pvalue_per_cluster[cluster_id] = fit_pvalue;
 
@@ -815,10 +827,19 @@ namespace cimrman {
 
 	if (fit_pvalue == 0) continue;
 
-        const double fit_pvalue_ration = fit_pvalue/best_pvalue_per_cluster[cluster_id];
+        const double fit_pvalue_ratio = fit_pvalue/best_pvalue_per_cluster[cluster_id];
 
-	if (fit_pvalue_ration > 0.995)
+	if (fit_pvalue_ratio > 0.995)
 	  fit_infos.set_best(true);
+
+	// else {
+	//   DT_LOG_DEBUG(_config_.verbosity, "[" << _work_->eventCounter-1 << "]"
+	// 	       << "SOLUTION #" << trajectory_solution->get_solution_id()
+	// 	       << " TRAJECTORY #" << trajectory->get_id()
+	// 	       << " CLUSTER #" << trajectory->get_cluster().get_cluster_id()
+	// 	       << " P-VALUE = " << fit_infos.get_pvalue()
+	// 	       << " is not best");
+	// }
 
       } // for (trajectory)
 
