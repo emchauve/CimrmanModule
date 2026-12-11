@@ -179,7 +179,7 @@ namespace cimrman {
     the_tracker_clustering_data.clear();
 
     // Skip event if large number of solution is reached
-    if (_work_->event.get_solutions().size() > 100) {
+    if (_work_->event.get_solutions().size() > 1024) {
       DT_LOG_WARNING(_config_.verbosity, "skipping event " << _work_->event.get_event_number()
 		     << " with " << _work_->event.get_solutions().size() << " solutions");
       return falaise::processing::status::PROCESS_OK;
