@@ -626,6 +626,12 @@ namespace cimrman {
         "  Step 4: Linear fits are associated to tracker hits and combined into a precluster solutions");
       combine_into_precluster_solutions(precluster);
       
+      if (precluster->get_precluster_solutions().size() > 1024) {
+	DT_LOG_WARNING(_config_.verbosity, "skipping event " << _event_->get_event_number()
+		       << " with " << precluster->get_precluster_solutions().size() << " precluster solutions");
+	precluster->get_precluster_solutions().clear();
+	continue;
+      }
       
       // Trajectory building is done separately for each "precluster_solution" 
       // ( = unique selection of fits explaining the given precluster) 
