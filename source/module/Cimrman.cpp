@@ -178,16 +178,15 @@ namespace cimrman {
       = ::snedm::getOrAddToEvent<snedm::tracker_clustering_data>(_config_.TCD_label, workItem);
     the_tracker_clustering_data.clear();
 
-    // Skip event if large number of solution is reached
     if (_work_->event.get_solutions().size() > 1024) {
+      // Skip event if large number of solution is reached
       DT_LOG_WARNING(_config_.verbosity, "skipping event " << _work_->event.get_event_number()
 		     << " with " << _work_->event.get_solutions().size() << " solutions");
-      return falaise::processing::status::PROCESS_OK;
+    } else {
+      // Fill Cimrman clustering data into TCD bank:
+      const auto & falaiseCDbank = workItem.get<snedm::calibrated_data>(_config_.CD_label);
+      _fill_TCD_bank_(falaiseCDbank, the_tracker_clustering_data);
     }
-
-    // Fill Cimrman clustering data into TCD bank:
-    const auto & falaiseCDbank = workItem.get<snedm::calibrated_data>(_config_.CD_label);
-    _fill_TCD_bank_(falaiseCDbank, the_tracker_clustering_data);
 
     // Create or reset TTD bank
     auto & the_tracker_trajectory_data
